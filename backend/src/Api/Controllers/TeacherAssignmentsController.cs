@@ -21,6 +21,12 @@ public sealed class TeacherAssignmentsController : ApiControllerBase
     public async Task<ActionResult<PagedResult<TeacherAssignmentDto>>> List([FromQuery] PageQuery query, [FromQuery] Guid? teacherId, CancellationToken ct)
         => Ok(await _service.ListAsync(query, teacherId, ct));
 
+    /// <summary>The signed-in teacher's own allocations, used to drive assignment creation.</summary>
+    [HttpGet("mine")]
+    [Authorize(Roles = "Teacher")]
+    public async Task<ActionResult<PagedResult<TeacherAssignmentDto>>> Mine([FromQuery] PageQuery query, CancellationToken ct)
+        => Ok(await _service.ListAsync(query, CurrentUser.Id, ct));
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TeacherAssignmentDto>> Get(Guid id, CancellationToken ct)
         => Ok(await _service.GetAsync(id, ct));
