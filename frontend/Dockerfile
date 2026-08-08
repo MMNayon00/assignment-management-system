@@ -15,6 +15,10 @@ RUN npm run build
 FROM node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# Next.js standalone binds to $HOSTNAME, which Docker sets to the container id;
+# that leaves the server unreachable on loopback and breaks the healthcheck.
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
