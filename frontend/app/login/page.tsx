@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,9 +25,14 @@ const demoAccounts = [
 ];
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, user, loading } = useAuth();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  // Someone who is already signed in has no business on the login screen.
+  useEffect(() => {
+    if (!loading && user) router.replace(homePathForRole(user.role));
+  }, [loading, user, router]);
 
   const {
     register,
