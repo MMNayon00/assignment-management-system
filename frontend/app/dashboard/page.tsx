@@ -4,16 +4,29 @@ import Link from "next/link";
 import { RoleGuard } from "@/components/RoleGuard";
 import { Card, PageHeader, Skeleton } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
+import { useCountUp } from "@/hooks/useCountUp";
 import { useQuery } from "@/hooks/useQuery";
 import { api } from "@/lib/api";
 import type { PagedResult } from "@/types";
 
 function Stat({ label, value, href }: { label: string; value: number | string; href: string }) {
+  // Hooks cannot be called conditionally, so always run the count-up and fall
+  // back to rendering the raw value when the stat is not numeric.
+  const isNumeric = typeof value === "number";
+  const counted = useCountUp(isNumeric ? value : 0);
+
   return (
     <Link href={href}>
       <Card className="p-5 transition hover:border-brand-300 hover:shadow">
         <p className="text-sm text-slate-500">{label}</p>
-        <p className="mt-2 text-3xl font-semibold text-slate-900">{value}</p>
+        {/* aria-label carries the final figure so assistive tech announces the
+            result once rather than every intermediate frame. */}
+        <p
+          className="mt-2 text-3xl font-semibold tabular-nums text-slate-900"
+          aria-label={isNumeric ? `${label}: ${value}` : undefined}
+        >
+          <span aria-hidden={isNumeric || undefined}>{isNumeric ? counted : value}</span>
+        </p>
       </Card>
     </Link>
   );
