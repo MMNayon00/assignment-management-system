@@ -149,6 +149,10 @@ healthy, then applies migrations and seeds demo data automatically. When it's up
 - Frontend: <http://localhost:3000>
 - API + Swagger: <http://localhost:5080/swagger>
 
+If either port is already in use on your machine, copy the root `.env.example` to `.env`
+and change `FRONTEND_PORT` / `BACKEND_PORT`. Compose picks them up automatically and the
+API's CORS allowlist follows the frontend port, so no other file needs editing.
+
 ### Option B — Run each part locally
 
 **1. Database.** Start PostgreSQL and create a database (any name; match your connection
