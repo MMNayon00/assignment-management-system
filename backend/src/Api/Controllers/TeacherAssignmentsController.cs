@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize]
 [Route("api/teacher-assignments")]
 public sealed class TeacherAssignmentsController : ApiControllerBase
 {
@@ -18,6 +18,7 @@ public sealed class TeacherAssignmentsController : ApiControllerBase
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<PagedResult<TeacherAssignmentDto>>> List([FromQuery] PageQuery query, [FromQuery] Guid? teacherId, CancellationToken ct)
         => Ok(await _service.ListAsync(query, teacherId, ct));
 
@@ -28,10 +29,12 @@ public sealed class TeacherAssignmentsController : ApiControllerBase
         => Ok(await _service.ListAsync(query, CurrentUser.Id, ct));
 
     [HttpGet("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<TeacherAssignmentDto>> Get(Guid id, CancellationToken ct)
         => Ok(await _service.GetAsync(id, ct));
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<TeacherAssignmentDto>> Create(CreateTeacherAssignmentRequest request, CancellationToken ct)
     {
         var created = await _service.CreateAsync(request, ct);
@@ -39,6 +42,7 @@ public sealed class TeacherAssignmentsController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await _service.DeleteAsync(id, ct);
