@@ -1,0 +1,107 @@
+"use client";
+
+import Link from "next/link";
+import { RoleGuard } from "@/components/RoleGuard";
+import { Card, PageHeader, Skeleton } from "@/components/ui";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery } from "@/hooks/useQuery";
+import { api } from "@/lib/api";
+import type { PagedResult } from "@/types";
+
+function Stat({ label, value, href }: { label: string; value: number | string; href: string }) {
+  return (
+    <Link href={href}>
+      <Card className="p-5 transition hover:border-brand-300 hover:shadow">
+        <p className="text-sm text-slate-500">{label}</p>
+        <p className="mt-2 text-3xl font-semibold text-slate-900">{value}</p>
+      </Card>
+    </Link>
+  );
+}
+
+function countOf(path: string) {
+  return api.get<PagedResult<unknown>>(path, { page: 1, pageSize: 1 }).then((r) => r.totalCount);
+}
+
+function AdminDashboard() {
+  const { data, loading } = useQuery(
+    () =>
+      Promise.all([
+        countOf("/api/users"),
+        countOf("/api/classes"),
+        countOf("/api/subjects"),
+        countOf("/api/assignments")
+      ]),
+    []
+  );
+
+  if (loading || !data) {
+    return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
+  }
+
+  const [users, classes, subjects, assignments] = data;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat label="Users" value={users} href="/admin/users" />
+      <Stat label="Classes" value={classes} href="/admin/classes" />
+      <Stat label="Subjects" value={subjects} href="/admin/subjects" />
+      <Stat label="Assignments" value={assignments} href="/admin/assignments" />
+    </div>
+  );
+}
+
+function TeacherDashboard() {
+  const { data, loading } = useQuery(() => countOf("/api/assignments"), []);
+  if (loading || data === null) return <Skeleton className="h-28 max-w-xs" />;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Stat label="My assignments" value={data} href="/teacher/assignments" />
+    </div>
+  );
+}
+
+function StudentDashboard() {
+  const { data, loading } = useQuery(
+    () => Promise.all([countOf("/api/assignments/available"), countOf("/api/submissions/mine")]),
+    []
+  );
+  if (loading || !data) {
+    return <div className="grid gap-4 sm:grid-cols-2">{[0, 1].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
+  }
+  const [available, submissions] = data;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <Stat label="Assignments for my class" value={available} href="/student/assignments" />
+      <Stat label="My submissions" value={submissions} href="/student/results" />
+    </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <RoleGuard allow={["Admin", "Teacher", "Student"]}>
+      <DashboardContent />
+    </RoleGuard>
+  );
+}
+
+function DashboardContent() {
+  const { user } = useAuth();
+  if (!user) return null;
+
+  return (
+    <div>
+      <PageHeader
+        title={`Welcome, ${user.fullName.split(" ")[0]}`}
+        description={
+          user.role === "Student" && user.className
+            ? `Signed in as a student in ${user.className}.`
+            : `Signed in as ${user.role}.`
+        }
+      />
+      {user.role === "Admin" && <AdminDashboard />}
+      {user.role === "Teacher" && <TeacherDashboard />}
+      {user.role === "Student" && <StudentDashboard />}
+    </div>
+  );
+}
