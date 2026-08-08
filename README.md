@@ -12,6 +12,11 @@ lost, and student submissions can never be silently destroyed.
 
 Author: **Md. Mostofa Nayon** — [github.com/MMNayon00](https://github.com/MMNayon00)
 
+**Live demo:** <http://3.91.46.191> — deployed on AWS EC2 behind nginx, running the same
+Docker stack as local development ([deployment details](#deployment-aws-ec2)). Sign in with
+any of the [demo credentials](#demo-credentials) below; the API docs are at
+<http://3.91.46.191/swagger>.
+
 ---
 
 ## Features by role
@@ -54,6 +59,8 @@ Author: **Md. Mostofa Nayon** — [github.com/MMNayon00](https://github.com/MMNa
 | Logging | Serilog (console + rolling file) | Structured logs with a rolling file sink out of the box. |
 | API docs | Swagger / OpenAPI | Interactive docs with a JWT **Authorize** button for manual testing. |
 | Testing | xUnit + FluentAssertions + Moq | Readable assertions; SQLite in-memory + a fake clock keep the business-rule tests deterministic. |
+| Containerisation | Docker + Docker Compose | One command brings up database, API and frontend with healthchecks and startup ordering. |
+| Hosting | AWS EC2 (Ubuntu) + nginx reverse proxy | Single instance running the same compose stack; nginx fronts it so the app is one origin on port 80. |
 
 ---
 
@@ -236,6 +243,68 @@ time flakiness. It covers, at minimum:
 
 ---
 
+## Deployment (AWS EC2)
+
+The application is deployed to a single Amazon EC2 instance (Ubuntu, `t3.micro`, in
+`us-east-1`) and runs the same Docker stack as local development, with nginx added in
+front.
+
+```
+        :80                    internal docker network
+browser ────► nginx ──┬──► frontend  (Next.js standalone, :3000)
+                      └──► backend   (ASP.NET Core, :8080) ──► db (PostgreSQL, :5432)
+                           /api, /health, /swagger
+```
+
+**Why nginx sits in front.** In development the browser talks to the API on its own port,
+which means two origins and a CORS allowlist. In the deployed setup nginx serves the
+frontend and reverse-proxies `/api`, `/health` and `/swagger` to the backend, so the whole
+application is one origin on port 80. CORS stops being a moving part, the API port is not
+exposed publicly, and the URL has no port number in it.
+
+**Only nginx publishes a port.** PostgreSQL and the API are reachable only on the internal
+Docker network — the database is never exposed to the internet. This is the one meaningful
+difference from the committed `docker-compose.yml`, which publishes both for local
+convenience. The deployed overrides live in a `docker-compose.override.yml` on the server,
+so the committed compose file stays development-friendly.
+
+**Configuration.** The JWT signing key and the database password are generated on the
+server and kept in a root-owned `.env` beside the compose files; the `change-me` defaults
+in `docker-compose.yml` are development-only and are never used in the deployment. All
+containers run with `restart: unless-stopped`, so the stack comes back by itself after a
+reboot.
+
+**Images are built locally, not on the server.** The instance has under 1 GB of RAM and a
+small root volume — not enough for the .NET SDK and Next.js build layers. Images are built
+for `linux/amd64` on the development machine and streamed to the instance over SSH, which
+keeps the server holding only the small runtime images:
+
+```bash
+# build for the server's architecture
+docker buildx build --platform linux/amd64 -t ams-backend:live --load ./backend
+docker buildx build --platform linux/amd64 \
+  --build-arg NEXT_PUBLIC_API_BASE_URL=http://<host> \
+  -t ams-frontend:live --load ./frontend
+
+# ship them and restart
+docker save ams-backend:live ams-frontend:live | gzip -1 \
+  | ssh -i <key>.pem ubuntu@<host> 'gunzip | sudo docker load'
+ssh -i <key>.pem ubuntu@<host> 'cd ~/app && sudo docker compose up -d'
+```
+
+`NEXT_PUBLIC_API_BASE_URL` is baked into the frontend bundle at build time, so changing the
+public hostname means rebuilding the frontend image rather than just restarting it.
+
+**Data persistence.** PostgreSQL writes to a named Docker volume (`pgdata`), so data
+survives container replacement and redeploys — `docker compose down && up` leaves existing
+rows intact. The API applies EF Core migrations and runs the idempotent seeder on startup,
+so a fresh instance builds its own schema with no manual SQL.
+
+**Security-group ports.** Inbound `22` (SSH), `80` (HTTP) and `443` are open. Nothing else
+needs to be.
+
+---
+
 ## Demo credentials
 
 | Role | Email | Password |
@@ -291,3 +360,14 @@ Grade 9 assignments.
   of scope for this deliverable.
 - Automated tests focus on the backend business rules; the frontend is type-checked and
   builds cleanly but does not yet have component/E2E tests.
+- **The live demo is served over plain HTTP.** A valid TLS certificate requires a domain
+  name — certificate authorities do not issue them for bare IP addresses. Port 443 is open
+  and ready, so pointing a domain at the instance is all that stands between the current
+  setup and Let's Encrypt. Until then, treat the demo credentials as demo-only.
+- **The deployed API runs in the `Development` environment.** Migrations, seeding and
+  Swagger are all gated behind `IsDevelopment()`, which is what lets the demo build its own
+  database and expose browsable docs. A genuine production deployment would move the
+  migrate-and-seed step out of that branch so it could run with `Production` settings.
+- The deployment is a single instance with no load balancer, no automated backups of the
+  database volume, and no CI/CD pipeline; redeploys are the manual build-and-ship steps
+  documented above.
