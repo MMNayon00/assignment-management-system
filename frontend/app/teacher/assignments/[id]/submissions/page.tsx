@@ -121,11 +121,11 @@ function Content() {
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-slate-800">{s.studentName}</span>
                     <SubmissionStatusBadge status={s.status} />
-                    // The late flag was decided at submission time and stored, so it cannot drift.
+                    {/* The late flag was decided at submission time and stored, so it cannot drift. */}
                     {s.isLate && <Badge tone="danger">Late</Badge>}
                   </div>
                   <p className="mt-1 text-xs text-slate-400">Submitted {formatDateTime(s.submittedAt)}</p>
-                  // whitespace-pre-wrap preserves the line breaks the student typed.
+                  {/* whitespace-pre-wrap preserves the line breaks the student typed. */}
                   <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600">{s.answerText}</p>
                   {s.feedback && (
                     <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">

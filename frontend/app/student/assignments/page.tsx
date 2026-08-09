@@ -56,14 +56,14 @@ function Content() {
                   <DeadlineBadge deadline={a.deadline} />
                 </div>
                 <p className="mt-1 text-xs text-slate-400">{a.subjectName}</p>
-                // line-clamp-3 truncates the preview so cards stay the same height in the grid.
+                {/* line-clamp-3 truncates the preview so cards stay the same height in the grid. */}
                 <p className="mt-3 line-clamp-3 flex-1 text-sm text-slate-600">{a.description}</p>
                 <div className="mt-4 flex items-center justify-between text-sm">
                   <span className="text-slate-400">Due {formatDateTime(a.deadline)}</span>
                   <div className="flex items-center gap-2">
-                    // Marks only exist once the work has been graded.
+                    {/* Marks only exist once the work has been graded. */}
                     {a.marks !== null && <Badge tone="success">{a.marks} / {a.maxMarks}</Badge>}
-                    // Passing null renders "Not submitted" — the reason the badge accepts null at all.
+                    {/* Passing null renders "Not submitted" — the reason the badge accepts null at all. */}
                     <SubmissionStatusBadge status={a.hasSubmitted ? a.submissionStatus : null} />
                   </div>
                 </div>

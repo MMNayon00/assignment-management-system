@@ -95,7 +95,7 @@ function Content() {
       className: "text-right",
       cell: (a) => (
         <div className="flex justify-end gap-2">
-          // Publish is only offered for drafts.
+          {/* Publish is only offered for drafts. */}
           {a.status === "Draft" && (
             <Button variant="secondary" onClick={() => publish(a)}>
               Publish

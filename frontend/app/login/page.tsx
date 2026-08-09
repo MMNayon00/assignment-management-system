@@ -77,7 +77,7 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          // Server-side failure, shown above the fields.
+          {/* Server-side failure, shown above the fields. */}
           {serverError && (
             <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{serverError}</div>
           )}
@@ -87,7 +87,7 @@ export default function LoginPage() {
           <FormField label="Password" htmlFor="password" error={errors.password?.message}>
             <input id="password" type="password" autoComplete="current-password" className={inputClass} {...register("password")} />
           </FormField>
-          // Disabled while the request is in flight, which prevents a double submit.
+          {/* Disabled while the request is in flight, which prevents a double submit. */}
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? "Signing in…" : "Sign in"}
           </Button>

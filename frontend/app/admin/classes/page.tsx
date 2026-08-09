@@ -165,7 +165,7 @@ function ClassesContent() {
         </form>
       </Modal>
 
-      // Guard rail on the destructive action — no delete happens on a single stray click.
+      {/* Guard rail on the destructive action — no delete happens on a single stray click. */}
       <ConfirmDialog
         open={!!toDelete}
         title="Delete class"

@@ -39,9 +39,9 @@ export function Modal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      // The dimmed backdrop. Clicking it closes; aria-hidden keeps it out of the a11y tree.
+      {/* The dimmed backdrop. Clicking it closes; aria-hidden keeps it out of the a11y tree. */}
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden />
-      // role/aria-modal tell assistive tech this is a dialog that owns the screen.
+      {/* role/aria-modal tell assistive tech this is a dialog that owns the screen. */}
       <div className="relative z-10 w-full max-w-lg rounded-xl bg-white shadow-xl" role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <h2 className="text-lg font-semibold text-slate-900">{title}</h2>

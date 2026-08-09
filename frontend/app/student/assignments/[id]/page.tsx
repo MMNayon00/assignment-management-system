@@ -115,7 +115,7 @@ function Content() {
             <p className="mt-4 whitespace-pre-wrap text-sm text-slate-600">{assignment.description}</p>
           </Card>
 
-          // The result card, once a teacher has awarded marks.
+          {/* The result card, once a teacher has awarded marks. */}
           {isGraded && submission && (
             <Card className="p-6">
               <h2 className="text-sm font-semibold text-slate-700">Your result</h2>
@@ -128,13 +128,13 @@ function Content() {
             </Card>
           )}
 
-          // The form, shown only while the student is actually allowed to write.
+          {/* The form, shown only while the student is actually allowed to write. */}
           {(canSubmit || canEdit) && (
             <Card className="p-6">
               <h2 className="mb-3 text-sm font-semibold text-slate-700">
                 {canSubmit ? "Submit your answer" : "Edit your answer"}
               </h2>
-              // Explains why an edit is possible even though the deadline may have passed.
+              {/* Explains why an edit is possible even though the deadline may have passed. */}
               {isReturned && (
                 <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
                   Your teacher returned this for resubmission. You may revise and submit it once more.
@@ -154,7 +154,7 @@ function Content() {
             </Card>
           )}
 
-          // Submitted but locked and not yet graded: show the answer read-only.
+          {/* Submitted but locked and not yet graded: show the answer read-only. */}
           {submission && !canEdit && !isGraded && (
             <Card className="p-6">
               <h2 className="text-sm font-semibold text-slate-700">Your submission</h2>

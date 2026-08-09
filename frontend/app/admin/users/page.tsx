@@ -199,9 +199,9 @@ function UsersContent() {
         </select>
       </div>
 
-      // The four states every list screen handles, in order: loading, failed, has rows,
-      // and legitimately empty. Treating "empty" and "broken" differently matters — one
-      // invites the user to create something, the other offers a retry.
+      {/* The four states every list screen handles, in order: loading, failed, has rows,
+          and legitimately empty. Treating "empty" and "broken" differently matters — one
+          invites the user to create something, the other offers a retry. */}
       {usersQuery.loading ? (
         <TableSkeleton />
       ) : usersQuery.error ? (
@@ -220,7 +220,7 @@ function UsersContent() {
         <EmptyState title="No users found" description="Try adjusting the filters, or create a new user." />
       )}
 
-      // The create/edit dialog. Its title and button label follow the `editing` state.
+      {/* The create/edit dialog. Its title and button label follow the `editing` state. */}
       <Modal
         open={modalOpen}
         title={editing ? "Edit user" : "New user"}
@@ -244,7 +244,7 @@ function UsersContent() {
           <FormField label="Email" error={errors.email?.message} hint={editing ? "Email cannot be changed." : undefined}>
             <input className={inputClass} type="email" disabled={!!editing} {...register("email")} />
           </FormField>
-          // Password is only collected at creation; there is no change-password flow here.
+          {/* Password is only collected at creation; there is no change-password flow here. */}
           {!editing && (
             <FormField label="Temporary password" error={errors.password?.message} hint="At least 8 characters.">
               <input className={inputClass} type="text" {...register("password")} />
@@ -257,7 +257,7 @@ function UsersContent() {
               <option value="Admin">Admin</option>
             </select>
           </FormField>
-          // Conditional field, matching the schema rule above.
+          {/* Conditional field, matching the schema rule above. */}
           {selectedRole === "Student" && (
             <FormField label="Class" error={errors.classId?.message}>
               <select className={selectClass} {...register("classId")}>
