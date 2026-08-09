@@ -135,13 +135,22 @@ var app = builder.Build();
 // exception thrown further down and turn it into a clean JSON error.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// Development-only conveniences: live API docs, and an automatic
-// migrate-and-seed so a fresh clone has a working database with demo data.
-if (app.Environment.IsDevelopment())
+// Live API docs. On by default in development, but switchable so a deployed
+// environment can expose them deliberately rather than by accident.
+if (app.Configuration.GetValue("Swagger:Enabled", app.Environment.IsDevelopment()))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-    await MigrateAndSeedAsync(app);
+}
+
+// Schema and demo data. Both default to on in development so a fresh clone comes up
+// working, and off elsewhere - a production deployment should apply migrations as a
+// deliberate step, and must never have demo accounts created underneath it.
+var autoMigrate = app.Configuration.GetValue("Database:AutoMigrate", app.Environment.IsDevelopment());
+var seedDemoData = app.Configuration.GetValue("Database:SeedDemoData", app.Environment.IsDevelopment());
+if (autoMigrate || seedDemoData)
+{
+    await MigrateAndSeedAsync(app, autoMigrate, seedDemoData);
 }
 
 // One tidy log line per request instead of the framework default.
@@ -161,18 +170,25 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymo
 app.Run();
 
 /// <summary>
-/// Applies any pending EF migrations and then inserts the demo data.
+/// Applies any pending EF migrations and then inserts the demo data, either step
+/// independently switchable via configuration.
 ///
 /// Uses its own DI scope because the services involved are scoped (normally
 /// per-request) and there is no request at start-up.
 /// </summary>
-static async Task MigrateAndSeedAsync(WebApplication app)
+static async Task MigrateAndSeedAsync(WebApplication app, bool migrate, bool seed)
 {
     using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
-    var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-    await seeder.SeedAsync();
+    if (migrate)
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.MigrateAsync();
+    }
+    if (seed)
+    {
+        var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+        await seeder.SeedAsync();
+    }
 }
 
 // Exposed so the WebApplicationFactory-based integration surface can reference the entry point.
