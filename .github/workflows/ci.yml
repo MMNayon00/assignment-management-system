@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend (build + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          # global.json pins the SDK feature band; honour it rather than
+          # restating a version that can drift out of step with it.
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore backend/AssignmentSystem.sln
+
+      # Warnings-as-errors is deliberately not on: this gate is about the build
+      # succeeding and the tests passing, not about style.
+      - name: Build
+        run: dotnet build backend/AssignmentSystem.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test backend/AssignmentSystem.sln --configuration Release --no-build --verbosity normal
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # `npm ci` rather than `npm install`, so the lockfile is the source of
+      # truth and CI cannot silently drift onto newer dependencies.
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npx eslint . --ext .ts,.tsx --max-warnings 0
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Catches breakage that only shows up in the container build - a missing
+      # COPY, a stage that no longer resolves - which the two jobs above cannot.
+      - name: Build all images
+        run: docker compose build
