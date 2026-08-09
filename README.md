@@ -60,6 +60,7 @@ any of the [demo credentials](#demo-credentials) below; the API docs are at
 | API docs | Swagger / OpenAPI | Interactive docs with a JWT **Authorize** button for manual testing. |
 | Testing | xUnit + FluentAssertions + Moq | Readable assertions; SQLite in-memory + a fake clock keep the business-rule tests deterministic. |
 | Containerisation | Docker + Docker Compose | One command brings up database, API and frontend with healthchecks and startup ordering. |
+| CI | GitHub Actions | Backend tests, frontend lint/build and the container builds run on every push and pull request. |
 | Hosting | AWS EC2 (Ubuntu) + nginx reverse proxy | Single instance running the same compose stack; nginx fronts it so the app is one origin on port 80. |
 
 ---
@@ -81,7 +82,9 @@ frontend/
   lib/               api client, auth helpers, formatting
   types/             TypeScript mirrors of the backend DTOs
 docs/                ERD (mermaid) and schema.sql fallback export
+.github/workflows/   CI: backend tests, frontend lint + build, image builds
 docker-compose.yml   postgres + backend + frontend, with healthchecks
+.env.example         template for ports, database credentials and the JWT key
 ```
 
 **Why business logic lives in the service layer.** Controllers are deliberately thin —
@@ -136,9 +139,13 @@ timezone. Deletes use `Restrict` wherever a cascade could destroy student work.
 
 ## Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+For the Docker route, [Docker](https://docs.docker.com/get-docker/) with Compose v2 is the
+only requirement. To run the parts individually you need:
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) — the version is pinned in
+  `global.json`
 - [Node.js 20+](https://nodejs.org/)
-- PostgreSQL 14+ (or Docker, to use the bundled `docker-compose.yml`)
+- PostgreSQL 14+
 
 ---
 
@@ -156,9 +163,11 @@ healthy, then applies migrations and seeds demo data automatically. When it's up
 - Frontend: <http://localhost:3000>
 - API + Swagger: <http://localhost:5080/swagger>
 
-If either port is already in use on your machine, copy the root `.env.example` to `.env`
-and change `FRONTEND_PORT` / `BACKEND_PORT`. Compose picks them up automatically and the
-API's CORS allowlist follows the frontend port, so no other file needs editing.
+If a port is already in use on your machine, copy the root `.env.example` to `.env` and
+change `FRONTEND_PORT`, `BACKEND_PORT` or `DB_PORT`. Compose picks them up automatically
+and the API's CORS allowlist follows the frontend port, so no other file needs editing.
+`DB_PORT` is the one to watch if you already run PostgreSQL locally — a container and a
+local server cannot both own 5432. See [Configuration](#configuration) for the full list.
 
 ### Option B — Run each part locally
 
@@ -184,7 +193,9 @@ dotnet run
 ```
 
 In the `Development` environment the API applies any pending migrations and runs the
-idempotent seeder on startup, so there is **no SQL to run by hand**. The API listens on
+idempotent seeder on startup, so there is **no SQL to run by hand**. Both steps are
+switches rather than a side effect of the environment name — set `Database__AutoMigrate`
+or `Database__SeedDemoData` to `false` to skip either. The API listens on
 <http://localhost:5080>.
 
 > Prefer to apply migrations explicitly? `dotnet ef database update --project
@@ -221,6 +232,9 @@ Open <http://localhost:3000>.
 cd backend
 dotnet test
 ```
+
+The same command runs in CI on every push and pull request, so a regression fails the
+build rather than waiting to be noticed.
 
 The suite uses xUnit with an SQLite in-memory database (the real EF Core model and its
 constraints) plus a `FakeClock`, so deadline behaviour is deterministic and there is no
@@ -269,10 +283,11 @@ convenience. The deployed overrides live in a `docker-compose.override.yml` on t
 so the committed compose file stays development-friendly.
 
 **Configuration.** The JWT signing key and the database password are generated on the
-server and kept in a root-owned `.env` beside the compose files; the `change-me` defaults
-in `docker-compose.yml` are development-only and are never used in the deployment. All
-containers run with `restart: unless-stopped`, so the stack comes back by itself after a
-reboot.
+server and kept in a root-owned `.env` beside the compose files. `docker-compose.yml`
+reads both from the environment (`JWT_KEY`, `POSTGRES_PASSWORD`) and falls back to
+`change-me` development values only when nothing is supplied, so the deployment never
+depends on an edited copy of a tracked file. All containers run with
+`restart: unless-stopped`, so the stack comes back by itself after a reboot.
 
 **Images are built locally, not on the server.** The instance has under 1 GB of RAM and a
 small root volume — not enough for the .NET SDK and Next.js build layers. Images are built
@@ -298,7 +313,9 @@ public hostname means rebuilding the frontend image rather than just restarting 
 **Data persistence.** PostgreSQL writes to a named Docker volume (`pgdata`), so data
 survives container replacement and redeploys — `docker compose down && up` leaves existing
 rows intact. The API applies EF Core migrations and runs the idempotent seeder on startup,
-so a fresh instance builds its own schema with no manual SQL.
+so a fresh instance builds its own schema with no manual SQL. Moving the deployment to
+`Production` means setting `Database__AutoMigrate=true` explicitly and leaving
+`Database__SeedDemoData` off, since demo accounts have no place in a real database.
 
 **Security-group ports.** Inbound `22` (SSH), `80` (HTTP) and `443` are open. Nothing else
 needs to be.
