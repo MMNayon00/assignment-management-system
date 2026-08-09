@@ -97,13 +97,13 @@ public sealed class DatabaseSeeder
             UpdatedAt = now
         };
 
-        await AddIfMissing(SeedIds.Admin, ct, _ => Make(SeedIds.Admin, "System Admin", "admin@example.com", "Admin@123", UserRole.Admin, null));
-        await AddIfMissing(SeedIds.Teacher1, ct, _ => Make(SeedIds.Teacher1, "Alice Turner", "teacher@example.com", "Teacher@123", UserRole.Teacher, null));
-        await AddIfMissing(SeedIds.Teacher2, ct, _ => Make(SeedIds.Teacher2, "Ben Carter", "teacher2@example.com", "Teacher@123", UserRole.Teacher, null));
-        await AddIfMissing(SeedIds.Student1, ct, _ => Make(SeedIds.Student1, "Chris Doyle", "student@example.com", "Student@123", UserRole.Student, SeedIds.Grade9));
-        await AddIfMissing(SeedIds.Student2, ct, _ => Make(SeedIds.Student2, "Dana Evans", "student2@example.com", "Student@123", UserRole.Student, SeedIds.Grade9));
-        await AddIfMissing(SeedIds.Student3, ct, _ => Make(SeedIds.Student3, "Ella Foster", "student3@example.com", "Student@123", UserRole.Student, SeedIds.Grade10));
-        await AddIfMissing(SeedIds.Student4, ct, _ => Make(SeedIds.Student4, "Frank Gill", "student4@example.com", "Student@123", UserRole.Student, SeedIds.Grade10));
+        await AddIfMissing(SeedIds.Admin, ct, _ => Make(SeedIds.Admin, "Md. Rafiqul Islam", "admin@example.com", "Admin@123", UserRole.Admin, null));
+        await AddIfMissing(SeedIds.Teacher1, ct, _ => Make(SeedIds.Teacher1, "Farhana Akter", "teacher@example.com", "Teacher@123", UserRole.Teacher, null));
+        await AddIfMissing(SeedIds.Teacher2, ct, _ => Make(SeedIds.Teacher2, "Md. Shahidul Alam", "teacher2@example.com", "Teacher@123", UserRole.Teacher, null));
+        await AddIfMissing(SeedIds.Student1, ct, _ => Make(SeedIds.Student1, "Tanvir Ahmed", "student@example.com", "Student@123", UserRole.Student, SeedIds.Grade9));
+        await AddIfMissing(SeedIds.Student2, ct, _ => Make(SeedIds.Student2, "Sadia Islam", "student2@example.com", "Student@123", UserRole.Student, SeedIds.Grade9));
+        await AddIfMissing(SeedIds.Student3, ct, _ => Make(SeedIds.Student3, "Rakibul Hasan", "student3@example.com", "Student@123", UserRole.Student, SeedIds.Grade10));
+        await AddIfMissing(SeedIds.Student4, ct, _ => Make(SeedIds.Student4, "Mst. Nusrat Jahan", "student4@example.com", "Student@123", UserRole.Student, SeedIds.Grade10));
     }
 
     private async Task SeedTeacherAssignmentsAsync(DateTime now, CancellationToken ct)
