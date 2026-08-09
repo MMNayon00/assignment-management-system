@@ -307,16 +307,57 @@ needs to be.
 
 ## Demo credentials
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | `admin@example.com` | `Admin@123` |
-| Teacher | `teacher@example.com` | `Teacher@123` |
-| Student | `student@example.com` | `Student@123` |
+| Role | Name | Email | Password |
+|------|------|-------|----------|
+| Admin | Md. Rafiqul Islam | `admin@example.com` | `Admin@123` |
+| Teacher | Farhana Akter | `teacher@example.com` | `Teacher@123` |
+| Student | Tanvir Ahmed | `student@example.com` | `Student@123` |
 
-The seed also creates a second teacher (`teacher2@example.com`, same password) and a second
-class, specifically so cross-account authorization can be demonstrated: the second teacher
-is allocated to Grade 10 and is correctly forbidden from touching the first teacher's
-Grade 9 assignments.
+The seed also creates a second teacher, Md. Shahidul Alam (`teacher2@example.com`, same
+password), and a second class, specifically so cross-account authorization can be
+demonstrated: the second teacher is allocated to Grade 10 and is correctly forbidden from
+touching the first teacher's Grade 9 assignments.
+
+---
+
+## Configuration
+
+Everything below has a working default, so `docker compose up --build` needs no setup at
+all. Copy `.env.example` to `.env` to override any of it.
+
+| Variable | Default | Why you would change it |
+| --- | --- | --- |
+| `FRONTEND_PORT` | `3000` | The port is already taken on your machine. |
+| `BACKEND_PORT` | `5080` | As above. The API's CORS allowlist follows this automatically. |
+| `DB_PORT` | `5432` | You already run PostgreSQL locally — a container and a local server cannot both own the port. |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `postgres` / `postgres` / `assignments` | Anything beyond local development. |
+| `JWT_KEY` | a `change-me` development key | **Always, outside local development.** Anyone holding this key can mint a valid token for any account. Minimum 32 characters. |
+
+The API itself reads three further switches from configuration (`appsettings.json`, or
+environment variables such as `Database__AutoMigrate=false`):
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Database:AutoMigrate` | on in Development, off elsewhere | Applies pending EF migrations at start-up. |
+| `Database:SeedDemoData` | on in Development, off elsewhere | Inserts the demo accounts and coursework. Idempotent — existing rows are never overwritten. |
+| `Swagger:Enabled` | on in Development, off elsewhere | Serves the interactive API docs at `/swagger`. |
+
+Defaulting on in development is what lets a fresh clone come up with a working database.
+Defaulting off elsewhere is deliberate: a production database should have migrations
+applied as a considered step, and must never have demo accounts appear underneath it.
+
+---
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main`, on
+every pull request, and on demand. Three jobs run in parallel:
+
+- **Backend** — `dotnet restore`, `build` and `test` in Release against the SDK pinned by
+  `global.json`. All 21 unit tests must pass.
+- **Frontend** — `npm ci`, then ESLint with `--max-warnings 0`, then `npm run build`.
+- **Docker** — `docker compose build`, which catches container-only breakage the other two
+  jobs cannot see.
 
 ---
 
@@ -364,10 +405,10 @@ Grade 9 assignments.
   name — certificate authorities do not issue them for bare IP addresses. Port 443 is open
   and ready, so pointing a domain at the instance is all that stands between the current
   setup and Let's Encrypt. Until then, treat the demo credentials as demo-only.
-- **The deployed API runs in the `Development` environment.** Migrations, seeding and
-  Swagger are all gated behind `IsDevelopment()`, which is what lets the demo build its own
-  database and expose browsable docs. A genuine production deployment would move the
-  migrate-and-seed step out of that branch so it could run with `Production` settings.
-- The deployment is a single instance with no load balancer, no automated backups of the
-  database volume, and no CI/CD pipeline; redeploys are the manual build-and-ship steps
-  documented above.
+- **The deployed API runs in the `Development` environment.** That is no longer what
+  enables migrations, seeding and Swagger — each is an explicit switch (see
+  [Configuration](#configuration)) — but the deployment has not yet been moved over to
+  `Production` settings with those switches set deliberately.
+- The deployment is a single instance with no load balancer and no automated backups of
+  the database volume. CI runs on every push (see [Continuous integration](#continuous-integration)),
+  but deploys are still the manual build-and-ship steps documented above.
