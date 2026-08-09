@@ -24,6 +24,16 @@ public sealed class DatabaseSeeder
         _clock = clock;
     }
 
+    /// <summary>
+    /// Fills an empty database with a coherent demo world: two classes, three subjects,
+    /// seven users, teaching allocations, five assignments and three submissions.
+    ///
+    /// Order matters — each step depends on the ids created by the ones above it
+    /// (users need classes, assignments need subjects, submissions need assignments).
+    ///
+    /// Everything is staged in memory first and written in a single SaveChangesAsync at
+    /// the end, so seeding either fully succeeds or leaves nothing behind.
+    /// </summary>
     public async Task SeedAsync(CancellationToken ct = default)
     {
         var now = _clock.UtcNow;
@@ -67,8 +77,13 @@ public sealed class DatabaseSeeder
         });
     }
 
+    /// <summary>
+    /// The demo accounts. Passwords are hashed here exactly as they would be through the
+    /// API, so logging in with the documented credentials exercises the real path.
+    /// </summary>
     private async Task SeedUsersAsync(DateTime now, CancellationToken ct)
     {
+        // Local function to avoid repeating the same seven-property initialiser per user.
         User Make(Guid id, string name, string email, string password, UserRole role, Guid? classId) => new()
         {
             Id = id,
@@ -100,6 +115,11 @@ public sealed class DatabaseSeeder
         await AddTeacherAssignment(SeedIds.Teacher2, SeedIds.MathG10, SeedIds.Grade10, now, ct);
     }
 
+    /// <summary>
+    /// Five assignments chosen to cover every interesting state at once: two open, one
+    /// for the other class, one still a draft, and one whose deadline has passed —
+    /// so the UI can be exercised without hand-crafting data.
+    /// </summary>
     private async Task SeedAssignmentsAsync(DateTime now, CancellationToken ct)
     {
         await AddIfMissing<Assignment>(SeedIds.AssignmentMathOpen, ct, id => new Assignment
@@ -144,6 +164,9 @@ public sealed class DatabaseSeeder
         });
     }
 
+    /// <summary>
+    /// One submission per interesting status: graded, awaiting grading, and late.
+    /// </summary>
     private async Task SeedSubmissionsAsync(DateTime now, CancellationToken ct)
     {
         // Graded submission by Student 1 on the open Maths assignment.
@@ -173,6 +196,7 @@ public sealed class DatabaseSeeder
         });
     }
 
+    /// <summary>Seeds the edit-before-deadline toggle as enabled.</summary>
     private async Task SeedSettingsAsync(DateTime now, CancellationToken ct)
     {
         if (!await _db.AppSettings.AnyAsync(s => s.Key == AppSettingKeys.AllowSubmissionEditBeforeDeadline, ct))
@@ -187,6 +211,10 @@ public sealed class DatabaseSeeder
         }
     }
 
+    /// <summary>
+    /// Allocation rows use random ids, so they are matched on the triple
+    /// (teacher, subject, class) instead of a fixed id to stay idempotent.
+    /// </summary>
     private async Task AddTeacherAssignment(Guid teacherId, Guid subjectId, Guid classId, DateTime now, CancellationToken ct)
     {
         var exists = await _db.TeacherAssignments.AnyAsync(
@@ -202,6 +230,14 @@ public sealed class DatabaseSeeder
         }
     }
 
+    /// <summary>
+    /// The idempotency helper behind everything above: insert the row only if its id is
+    /// not already present.
+    ///
+    /// EF.Property&lt;Guid&gt;(e, "Id") reads the Id property generically, which is what
+    /// lets one method serve every entity type. The factory is a lambda so the row is
+    /// only constructed when it is actually needed.
+    /// </summary>
     private async Task AddIfMissing<T>(Guid id, CancellationToken ct, Func<Guid, T> factory) where T : class
     {
         if (!await _db.Set<T>().AnyAsync(e => EF.Property<Guid>(e, "Id") == id, ct))

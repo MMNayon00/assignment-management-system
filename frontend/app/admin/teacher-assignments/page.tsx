@@ -10,8 +10,15 @@ import { useQuery } from "@/hooks/useQuery";
 import { api, ApiError } from "@/lib/api";
 import type { PagedResult, SubjectDto, TeacherAssignmentDto, UserDto } from "@/types";
 
+// Admin screen for teaching allocations — the rows that decide which subject and
+// class each teacher may work with. Everything a teacher is allowed to do on the
+// backend traces back to a row created here.
+//
+// Unlike the other admin pages this form uses plain useState rather than
+// react-hook-form: two dropdowns and no field-level rules do not need it.
 const PAGE_SIZE = 10;
 
+/** Admin-only page: the guard wraps the real content. */
 export default function TeacherAssignmentsPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -34,6 +41,7 @@ function Content() {
     () => api.get<PagedResult<TeacherAssignmentDto>>("/api/teacher-assignments", { page, pageSize: PAGE_SIZE }),
     [page]
   );
+  // Only teachers may be allocated, so the list is filtered by role at the API.
   const teachersQuery = useQuery(
     () => api.get<PagedResult<UserDto>>("/api/users", { page: 1, pageSize: 100, role: "Teacher" }),
     []
@@ -42,6 +50,7 @@ function Content() {
   const teachers = teachersQuery.data?.items ?? [];
   const subjects = subjectsQuery.data?.items ?? [];
 
+  // Pre-select the first option in each dropdown so the form opens ready to submit.
   const openCreate = () => {
     setTeacherId(teachers[0]?.id ?? "");
     setSubjectId(subjects[0]?.id ?? "");
@@ -49,12 +58,16 @@ function Content() {
     setModalOpen(true);
   };
 
+  // The class is not chosen separately: a subject already belongs to exactly one
+  // class, so it is looked up from the selected subject. That makes the mismatch the
+  // backend guards against impossible to produce from this UI.
   const submit = async () => {
     const subject = subjects.find((s) => s.id === subjectId);
     if (!teacherId || !subject) {
       setFormError("Select a teacher and a subject.");
       return;
     }
+    // Drives the disabled state on the button, blocking a double submit.
     setSaving(true);
     setFormError(null);
     try {
@@ -68,6 +81,8 @@ function Content() {
     }
   };
 
+  // Revoking an allocation only removes future access — assignments the teacher
+  // already created stay untouched.
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleteError(null);

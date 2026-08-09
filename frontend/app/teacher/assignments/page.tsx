@@ -12,8 +12,15 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { AssignmentDto, PagedResult } from "@/types";
 
+// The teacher's home screen: the assignments they authored, with the actions that
+// move each one through its lifecycle (publish, edit, delete) and a link into the
+// grading list.
+//
+// It calls the same /api/assignments endpoint the admin page does — the backend
+// narrows the results to this teacher's allocations, so no filter is needed here.
 const PAGE_SIZE = 10;
 
+/** Teacher-only page: the guard wraps the real content. */
 export default function TeacherAssignmentsPage() {
   return (
     <RoleGuard allow={["Teacher"]}>
@@ -25,6 +32,8 @@ export default function TeacherAssignmentsPage() {
 function Content() {
   const [page, setPage] = useState(1);
   const [toDelete, setToDelete] = useState<AssignmentDto | null>(null);
+  // One shared banner for publish and delete failures — both are row actions with no
+  // form of their own to report into.
   const [actionError, setActionError] = useState<string | null>(null);
 
   const query = useQuery(
@@ -32,6 +41,8 @@ function Content() {
     [page]
   );
 
+  // Draft -> Published, the point at which students can see it. One-way: there is no
+  // unpublish, so the button only appears while the assignment is still a draft.
   const publish = async (a: AssignmentDto) => {
     setActionError(null);
     try {
@@ -42,6 +53,8 @@ function Content() {
     }
   };
 
+  // Expected to fail with a 409 once students have submitted; the message says so and
+  // the dialog closes either way.
   const confirmDelete = async () => {
     if (!toDelete) return;
     setActionError(null);
@@ -55,6 +68,7 @@ function Content() {
     }
   };
 
+  // The title links straight to the grading list — the most common next step.
   const columns: Column<AssignmentDto>[] = [
     {
       header: "Title",
@@ -81,6 +95,7 @@ function Content() {
       className: "text-right",
       cell: (a) => (
         <div className="flex justify-end gap-2">
+          // Publish is only offered for drafts.
           {a.status === "Draft" && (
             <Button variant="secondary" onClick={() => publish(a)}>
               Publish

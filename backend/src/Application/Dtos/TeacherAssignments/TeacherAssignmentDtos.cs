@@ -1,3 +1,6 @@
+// DTOs for teacher allocations - the "who may teach what" records.
+// The read shape resolves teacher/subject/class names so the admin table is readable;
+// the create shape takes bare ids.
 namespace Application.Dtos.TeacherAssignments;
 
 public sealed record TeacherAssignmentDto(

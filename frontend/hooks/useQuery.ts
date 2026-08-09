@@ -1,3 +1,5 @@
+// "use client" marks this as browser-side code. Anything using React state, effects
+// or browser APIs needs it — Next.js renders components on the server by default.
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -18,11 +20,17 @@ export function useQuery<T>(fetcher: () => Promise<T>, deps: unknown[]): QuerySt
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A counter with no meaning of its own: bumping it changes the effect's dependency
+  // list, which is what makes reload() re-run the fetch.
   const [nonce, setNonce] = useState(0);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
+  // Runs after render, and again whenever a dependency changes.
   useEffect(() => {
+    // Guards against a race: if the component unmounts (or the deps change and a newer
+    // fetch starts) while this request is in flight, its result must not be written to
+    // state. The cleanup below flips this flag.
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -37,6 +45,7 @@ export function useQuery<T>(fetcher: () => Promise<T>, deps: unknown[]): QuerySt
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Cleanup, run by React before the next effect and on unmount.
     return () => {
       cancelled = true;
     };

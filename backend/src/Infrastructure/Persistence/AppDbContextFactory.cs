@@ -9,6 +9,11 @@ namespace Infrastructure.Persistence;
 /// </summary>
 public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
+    /// <summary>
+    /// Called by "dotnet ef migrations add ..." to construct a context outside the
+    /// running app, where Program.cs and its DI container are not available.
+    /// Falls back to the local development connection string when none is set.
+    /// </summary>
     public AppDbContext CreateDbContext(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Default")

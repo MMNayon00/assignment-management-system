@@ -1,3 +1,7 @@
+// DTOs for student submissions and teacher grading.
+//
+// The request types split the workflow by who performs each step: students use
+// Create/Update, teachers use Grade and UpdateStatus.
 namespace Application.Dtos.Submissions;
 
 public sealed record SubmissionDto(

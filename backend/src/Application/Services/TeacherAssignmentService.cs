@@ -9,6 +9,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services;
 
+/// <summary>
+/// Manages the teacher-to-subject-and-class allocations that the rest of the system
+/// uses as its permission table for teachers.
+///
+/// Creating one is where the consistency checks live: the user really is a teacher,
+/// the subject really belongs to the class, and the pair is not already allocated.
+/// </summary>
 public sealed class TeacherAssignmentService : ITeacherAssignmentService
 {
     private readonly IAppDbContext _db;
@@ -26,10 +33,13 @@ public sealed class TeacherAssignmentService : ITeacherAssignmentService
             .Include(t => t.Teacher).Include(t => t.Subject).Include(t => t.Class)
             .AsQueryable();
 
+        // Teachers call this filtered to their own id to find out what they may teach.
         if (teacherId is not null)
             rows = rows.Where(t => t.TeacherId == teacherId);
 
         var total = await rows.CountAsync(ct);
+        // Materialised first, then projected in memory (rather than Select-ing in SQL)
+        // because the included navigation properties are already loaded.
         var entities = await rows
             .OrderBy(t => t.Class.Name).ThenBy(t => t.Subject.Name)
             .Skip((query.Page - 1) * query.PageSize)
@@ -59,6 +69,7 @@ public sealed class TeacherAssignmentService : ITeacherAssignmentService
     {
         var teacher = await _db.Users.FirstOrDefaultAsync(u => u.Id == request.TeacherId, ct)
             ?? throw NotFoundException.For("Teacher", request.TeacherId);
+        // Guard against allocating a subject to a student or admin account.
         if (teacher.Role != UserRole.Teacher)
             throw new BusinessRuleException("Only users with the Teacher role can be allocated to a subject.");
 
@@ -72,6 +83,7 @@ public sealed class TeacherAssignmentService : ITeacherAssignmentService
         if (subject.ClassId != request.ClassId)
             throw new BusinessRuleException("The chosen subject does not belong to the chosen class.");
 
+        // The same teacher/subject/class triple must not be recorded twice.
         var exists = await _db.TeacherAssignments.AnyAsync(
             t => t.TeacherId == request.TeacherId && t.SubjectId == request.SubjectId && t.ClassId == request.ClassId, ct);
         if (exists)
@@ -99,6 +111,10 @@ public sealed class TeacherAssignmentService : ITeacherAssignmentService
         await _db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Entity -> DTO, flattening the three related names for display. Only safe on
+    /// entities loaded with Include(); otherwise the navigations would be null.
+    /// </summary>
     private static TeacherAssignmentDto Project(TeacherAssignment t) => new(
         t.Id,
         t.TeacherId, t.Teacher.FullName,

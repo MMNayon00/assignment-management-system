@@ -3,6 +3,11 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui";
 
+/**
+ * A column definition. `cell` is a function rather than a field name, so a column can
+ * render anything — a badge, a button, joined fields — while staying type-safe
+ * against the row type.
+ */
 export interface Column<T> {
   header: string;
   cell: (row: T) => ReactNode;
@@ -19,8 +24,17 @@ interface DataTableProps<T> {
   onPageChange: (page: number) => void;
 }
 
+/**
+ * Generic table with a pager, shared by every list screen.
+ *
+ * Deliberately stateless: it holds no data and does no fetching. The parent owns the
+ * current page and reacts to onPageChange, which keeps paging in step with whatever
+ * filters that page also applies.
+ */
 export function DataTable<T>({ columns, rows, keyOf, page, pageSize, totalCount, onPageChange }: DataTableProps<T>) {
+  // Always at least 1, so an empty table reads "Page 1 / 1" rather than "1 / 0".
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  // The "11-20 of 57" range shown bottom-left.
   const from = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, totalCount);
 

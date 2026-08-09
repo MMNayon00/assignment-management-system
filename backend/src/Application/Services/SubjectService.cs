@@ -8,6 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services;
 
+/// <summary>
+/// CRUD for subjects. Two rules run through all of it: the target class must exist,
+/// and a subject code must be unique *within* its class (two classes can each have
+/// their own "PHY").
+/// </summary>
 public sealed class SubjectService : ISubjectService
 {
     private readonly IAppDbContext _db;
@@ -23,6 +28,7 @@ public sealed class SubjectService : ISubjectService
     {
         var subjects = _db.Subjects.Include(s => s.Class).AsQueryable();
 
+        // Optional filter used by the UI to show one class's subjects.
         if (classId is not null)
             subjects = subjects.Where(s => s.ClassId == classId);
 
@@ -34,6 +40,7 @@ public sealed class SubjectService : ISubjectService
 
         var total = await subjects.CountAsync(ct);
         var items = await subjects
+            // Group by class in the listing, then alphabetically inside each class.
             .OrderBy(s => s.Class.Name).ThenBy(s => s.Name)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
@@ -60,10 +67,12 @@ public sealed class SubjectService : ISubjectService
 
     public async Task<SubjectDto> CreateAsync(CreateSubjectRequest request, CancellationToken ct = default)
     {
+        // The parent class must exist before we can attach a subject to it.
         if (!await _db.Classes.AnyAsync(c => c.Id == request.ClassId, ct))
             throw NotFoundException.For("Class", request.ClassId);
 
         var code = request.Code.Trim().ToUpper();
+        // Uniqueness is scoped to the class, not global.
         if (await _db.Subjects.AnyAsync(s => s.ClassId == request.ClassId && s.Code == code, ct))
             throw new BusinessRuleException($"Subject code '{code}' is already used in this class.");
 
@@ -107,6 +116,7 @@ public sealed class SubjectService : ISubjectService
         var entity = await _db.Subjects.FirstOrDefaultAsync(s => s.Id == id, ct)
             ?? throw NotFoundException.For("Subject", id);
 
+        // Refuse the delete while anything still references this subject.
         if (await _db.Assignments.AnyAsync(a => a.SubjectId == id, ct) ||
             await _db.TeacherAssignments.AnyAsync(t => t.SubjectId == id, ct))
             throw new BusinessRuleException("This subject is referenced by assignments or teacher allocations and cannot be deleted.");

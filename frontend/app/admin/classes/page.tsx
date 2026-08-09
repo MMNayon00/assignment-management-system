@@ -13,6 +13,8 @@ import { useQuery } from "@/hooks/useQuery";
 import { api, ApiError } from "@/lib/api";
 import type { ClassDto, PagedResult } from "@/types";
 
+// Admin CRUD for classes. Same structure as app/admin/users/page.tsx (which carries
+// the fuller explanation of the pattern), plus a delete flow.
 const PAGE_SIZE = 10;
 const schema = z.object({
   name: z.string().min(1, "Name is required."),
@@ -20,6 +22,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** Admin-only page: the guard wraps the real content. */
 export default function ClassesPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -32,8 +35,12 @@ function ClassesContent() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<ClassDto | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  // The row awaiting delete confirmation — non-null is what opens the confirm dialog.
   const [toDelete, setToDelete] = useState<ClassDto | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // Kept separate from formError so a failed delete does not surface inside the edit
+  // form. The likely failure here is a deliberate 409: the class still has subjects
+  // or students, and that message is worth showing verbatim.
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const query = useQuery(
@@ -61,6 +68,7 @@ function ClassesContent() {
     setModalOpen(true);
   };
 
+  // PUT when editing an existing class, POST when creating a new one.
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
@@ -73,6 +81,8 @@ function ClassesContent() {
     }
   });
 
+  // Runs only after the user confirms. The API refuses (409) if the class is still in
+  // use, and that message is shown rather than swallowed.
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleteError(null);
@@ -85,6 +95,7 @@ function ClassesContent() {
     }
   };
 
+  // The table columns; the counts come pre-computed from the API.
   const columns: Column<ClassDto>[] = [
     { header: "Name", cell: (c) => <span className="font-medium text-slate-800">{c.name}</span> },
     { header: "Code", cell: (c) => c.code },
@@ -154,6 +165,7 @@ function ClassesContent() {
         </form>
       </Modal>
 
+      // Guard rail on the destructive action — no delete happens on a single stray click.
       <ConfirmDialog
         open={!!toDelete}
         title="Delete class"

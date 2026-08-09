@@ -11,8 +11,14 @@ import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { PagedResult, SubmissionDto } from "@/types";
 
+// The student's own results across every assignment: what was handed in, whether it
+// was late, and any marks and feedback.
+//
+// It reads /api/submissions/mine, which takes no id — the backend resolves "mine"
+// from the token, so this page cannot be pointed at anyone else's work.
 const PAGE_SIZE = 10;
 
+/** Student-only page: the guard wraps the real content. */
 export default function ResultsPage() {
   return (
     <RoleGuard allow={["Student"]}>
@@ -28,6 +34,7 @@ function Content() {
     [page]
   );
 
+  // An em dash stands in for the fields that only exist after grading.
   const columns: Column<SubmissionDto>[] = [
     {
       header: "Assignment",

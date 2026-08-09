@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Infrastructure.Persistence.Configurations;
 
+/// <summary>Maps the Subject entity to the "subjects" table.</summary>
 public sealed class SubjectConfiguration : IEntityTypeConfiguration<Subject>
 {
     public void Configure(EntityTypeBuilder<Subject> builder)
@@ -19,6 +20,7 @@ public sealed class SubjectConfiguration : IEntityTypeConfiguration<Subject>
         // Codes are unique within a class, not globally.
         builder.HasIndex(s => new { s.ClassId, s.Code }).IsUnique();
 
+        // Each subject sits in exactly one class; deleting a class with subjects is blocked.
         builder.HasOne(s => s.Class)
             .WithMany(c => c.Subjects)
             .HasForeignKey(s => s.ClassId)

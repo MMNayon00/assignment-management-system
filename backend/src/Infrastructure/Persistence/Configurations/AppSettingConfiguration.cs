@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Infrastructure.Persistence.Configurations;
 
+/// <summary>Maps the AppSetting entity to the "app_settings" key/value table.</summary>
 public sealed class AppSettingConfiguration : IEntityTypeConfiguration<AppSetting>
 {
     public void Configure(EntityTypeBuilder<AppSetting> builder)
@@ -15,6 +16,7 @@ public sealed class AppSettingConfiguration : IEntityTypeConfiguration<AppSettin
         builder.Property(s => s.Value).IsRequired().HasMaxLength(500);
         builder.Property(s => s.UpdatedAt).HasColumnType("timestamptz");
 
+        // One row per setting key — this is what makes the upsert in SettingsService safe.
         builder.HasIndex(s => s.Key).IsUnique();
     }
 }

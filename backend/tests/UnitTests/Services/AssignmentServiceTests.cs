@@ -11,11 +11,20 @@ using Xunit;
 
 namespace UnitTests.Services;
 
+/// <summary>
+/// Tests for the assignment access rules — mostly negative cases, since "who is
+/// forbidden from what" is the part of the system most worth pinning down.
+/// </summary>
 public sealed class AssignmentServiceTests
 {
+    /// <summary>
+    /// Converts a seeded entity into the CurrentUser a service expects — the test-side
+    /// stand-in for what CurrentUserAccessor builds from a JWT at runtime.
+    /// </summary>
     private static CurrentUser AsUser(User u) => new(u.Id, u.Email, u.Role, u.ClassId);
 
     [Fact]
+    // A student holds no teaching allocation, so creation must be refused.
     public async Task Student_cannot_create_an_assignment()
     {
         using var h = new TestHarness();
@@ -31,6 +40,7 @@ public sealed class AssignmentServiceTests
     }
 
     [Fact]
+    // Being a teacher is not enough — the specific class/subject pair must be allocated.
     public async Task Teacher_cannot_create_an_assignment_for_a_pair_they_do_not_teach()
     {
         using var h = new TestHarness();
@@ -47,6 +57,7 @@ public sealed class AssignmentServiceTests
     }
 
     [Fact]
+    // Allocation is per subject and class, so an unallocated teacher cannot edit this one.
     public async Task Teacher_cannot_act_on_another_teachers_assignment()
     {
         using var h = new TestHarness();
@@ -65,6 +76,7 @@ public sealed class AssignmentServiceTests
     }
 
     [Fact]
+    // Unpublished work must stay invisible to students.
     public async Task Student_assignment_list_excludes_drafts()
     {
         using var h = new TestHarness();
@@ -83,6 +95,7 @@ public sealed class AssignmentServiceTests
     }
 
     [Fact]
+    // Students see only their own class, even when the subject names match.
     public async Task Student_assignment_list_excludes_other_classes()
     {
         using var h = new TestHarness();
@@ -103,6 +116,8 @@ public sealed class AssignmentServiceTests
     }
 
     [Fact]
+    // Uses the real SubmissionService to create the submission, so the test proves the
+    // guard against the same state the application would actually produce.
     public async Task Deleting_an_assignment_with_submissions_is_blocked()
     {
         using var h = new TestHarness();

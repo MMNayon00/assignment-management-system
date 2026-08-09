@@ -11,6 +11,8 @@ interface NavItem {
   roles: Role[];
 }
 
+// The whole navigation in one table, each entry tagged with the roles that may see
+// it. Adding a page means adding a line here — the sidebar filters itself.
 const NAV: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", roles: ["Admin", "Teacher", "Student"] },
   { label: "Users", href: "/admin/users", roles: ["Admin"] },
@@ -24,10 +26,15 @@ const NAV: NavItem[] = [
   { label: "My results", href: "/student/results", roles: ["Student"] }
 ];
 
+/**
+ * The shared page frame: header with the signed-in user, a role-filtered sidebar,
+ * and the page content. Applied by RoleGuard, so every protected page gets it.
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
 
+  // Only the links this role is allowed to use.
   const items = NAV.filter((item) => (user ? item.roles.includes(user.role) : false));
 
   return (
@@ -58,6 +65,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <aside className="lg:w-56 lg:flex-shrink-0">
           <nav className="flex flex-wrap gap-1 lg:flex-col">
             {items.map((item) => {
+              // Highlight the current section. The startsWith check keeps the parent link lit on
+              // nested routes such as /teacher/assignments/123/edit.
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
                 <Link

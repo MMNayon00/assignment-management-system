@@ -10,16 +10,29 @@ using Xunit;
 
 namespace UnitTests.Services;
 
+/// <summary>
+/// The largest test class, covering the submission rules: one submission per
+/// student, the late flag, when an edit is permitted, and the grading bounds.
+/// </summary>
 public sealed class SubmissionServiceTests
 {
     private static CurrentUser AsUser(User u) => new(u.Id, u.Email, u.Role, u.ClassId);
 
+    /// <summary>
+    /// The cast of characters most tests need, bundled so each test can grab them in
+    /// one line instead of repeating six lines of setup.
+    /// </summary>
     private sealed record Scenario(TestHarness H, User Teacher, User Student, Assignment Assignment, SubmissionService Service)
     {
         public CurrentUser StudentUser => AsUser(Student);
         public CurrentUser TeacherUser => AsUser(Teacher);
     }
 
+    /// <summary>
+    /// Builds a complete, valid world: a class with a subject, an allocated teacher, an
+    /// enrolled student, and a published assignment with the given deadline.
+    /// </summary>
+    /// <param name="deadline">Placed before or after the harness clock to control lateness.</param>
     private static Scenario Arrange(TestHarness h, DateTime deadline, int maxMarks = 100)
     {
         var cls = h.AddClass("Grade 9", "G9");
@@ -33,6 +46,7 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // The happy path.
     public async Task First_submission_succeeds()
     {
         using var h = new TestHarness();
@@ -45,6 +59,7 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // One submission per student per assignment; the second attempt must be refused.
     public async Task Second_submission_to_the_same_assignment_is_rejected()
     {
         using var h = new TestHarness();
@@ -57,6 +72,7 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // The two halves of the late check, driven purely by where the deadline sits.
     public async Task Submission_before_the_deadline_is_not_late()
     {
         using var h = new TestHarness();
@@ -79,6 +95,8 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // Editing rules. An ordinary edit needs BOTH the admin toggle on AND an unexpired
+    // deadline — the next three tests take away one condition at a time.
     public async Task Editing_before_the_deadline_succeeds_when_the_setting_allows_it()
     {
         using var h = new TestHarness();
@@ -120,6 +138,8 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // The exception to the rule: once a teacher sends work back, the student may
+    // resubmit even though the deadline has passed.
     public async Task A_returned_submission_permits_one_further_edit_even_after_the_deadline()
     {
         using var h = new TestHarness();
@@ -140,6 +160,7 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // Grading: the happy path, then the bounds, then the permission check.
     public async Task Marks_within_range_are_accepted_and_set_status_to_graded_with_feedback_stored()
     {
         using var h = new TestHarness();
@@ -178,6 +199,7 @@ public sealed class SubmissionServiceTests
     }
 
     [Fact]
+    // The allocation rule applies to grading just as it does to authoring.
     public async Task A_teacher_cannot_grade_a_submission_for_a_pair_they_do_not_teach()
     {
         using var h = new TestHarness();

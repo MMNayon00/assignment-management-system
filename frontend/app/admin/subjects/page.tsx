@@ -13,7 +13,11 @@ import { useQuery } from "@/hooks/useQuery";
 import { api, ApiError } from "@/lib/api";
 import type { ClassDto, PagedResult, SubjectDto } from "@/types";
 
+// Admin CRUD for subjects. Same shape as the classes page, with one addition: a
+// subject must belong to a class, so there is a class dropdown in the form and a
+// class filter above the table.
 const PAGE_SIZE = 10;
+// classId is required here, unlike on the users form where it depends on the role.
 const schema = z.object({
   name: z.string().min(1, "Name is required."),
   code: z.string().min(1, "Code is required."),
@@ -21,6 +25,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** Admin-only page: the guard wraps the real content. */
 export default function SubjectsPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -31,6 +36,7 @@ export default function SubjectsPage() {
 
 function SubjectsContent() {
   const [page, setPage] = useState(1);
+  // Narrows the table to one class; empty string means "all".
   const [classFilter, setClassFilter] = useState("");
   const [editing, setEditing] = useState<SubjectDto | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -42,6 +48,7 @@ function SubjectsContent() {
     () => api.get<PagedResult<SubjectDto>>("/api/subjects", { page, pageSize: PAGE_SIZE, classId: classFilter }),
     [page, classFilter]
   );
+  // Feeds both the filter dropdown and the class picker in the form.
   const classesQuery = useQuery(() => api.get<PagedResult<ClassDto>>("/api/classes", { page: 1, pageSize: 100 }), []);
   const classes = classesQuery.data?.items ?? [];
 
@@ -77,6 +84,8 @@ function SubjectsContent() {
     }
   });
 
+  // The API refuses (409) if any assignment or teacher allocation still references
+  // this subject.
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleteError(null);

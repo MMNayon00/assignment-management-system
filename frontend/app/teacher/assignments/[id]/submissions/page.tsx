@@ -12,6 +12,13 @@ import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { AssignmentDto, PagedResult, SubmissionDto } from "@/types";
 
+/**
+ * The grading screen: every student's submission for one assignment, each with a
+ * panel for awarding marks or sending the work back.
+ *
+ * Cards rather than a table, because the answer text is the important content and
+ * needs room to breathe.
+ */
 export default function SubmissionsPage() {
   return (
     <RoleGuard allow={["Teacher"]}>
@@ -22,12 +29,15 @@ export default function SubmissionsPage() {
 
 function Content() {
   const params = useParams<{ id: string }>();
+  // The submission currently open in the grading panel; non-null is what opens it.
   const [grading, setGrading] = useState<SubmissionDto | null>(null);
   const [marks, setMarks] = useState("");
   const [feedback, setFeedback] = useState("");
   const [panelError, setPanelError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Two fetches: the assignment (for its title and MaxMarks, which bounds the input)
+  // and the submissions themselves.
   const assignmentQuery = useQuery(() => api.get<AssignmentDto>(`/api/assignments/${params.id}`), [params.id]);
   const submissionsQuery = useQuery(
     () => api.get<PagedResult<SubmissionDto>>(`/api/assignments/${params.id}/submissions`, { page: 1, pageSize: 100 }),
@@ -36,6 +46,7 @@ function Content() {
 
   const assignment = assignmentQuery.data;
 
+  // Pre-fills with any existing grade, so re-grading edits rather than starts over.
   const openGrade = (s: SubmissionDto) => {
     setGrading(s);
     setMarks(s.marks !== null ? String(s.marks) : "");
@@ -43,6 +54,8 @@ function Content() {
     setPanelError(null);
   };
 
+  // Client-side bounds check for instant feedback. The backend enforces the same rule
+  // — this copy is for the user's benefit, not for safety.
   const submitGrade = async () => {
     if (!grading || !assignment) return;
     const numeric = Number(marks);
@@ -67,6 +80,8 @@ function Content() {
     }
   };
 
+  // The rework path: clears the grade and lets the student edit again, even after the
+  // deadline. Note it hits the /status endpoint rather than /grade.
   const returnForResubmission = async () => {
     if (!grading) return;
     setBusy(true);
@@ -106,9 +121,11 @@ function Content() {
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-slate-800">{s.studentName}</span>
                     <SubmissionStatusBadge status={s.status} />
+                    // The late flag was decided at submission time and stored, so it cannot drift.
                     {s.isLate && <Badge tone="danger">Late</Badge>}
                   </div>
                   <p className="mt-1 text-xs text-slate-400">Submitted {formatDateTime(s.submittedAt)}</p>
+                  // whitespace-pre-wrap preserves the line breaks the student typed.
                   <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600">{s.answerText}</p>
                   {s.feedback && (
                     <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">

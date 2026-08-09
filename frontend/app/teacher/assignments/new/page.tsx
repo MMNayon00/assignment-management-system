@@ -12,6 +12,10 @@ import { api, ApiError } from "@/lib/api";
 import { useState } from "react";
 import type { AssignmentDto, PagedResult, TeacherAssignmentDto } from "@/types";
 
+// The create-assignment form.
+//
+// z.coerce.number() is needed because HTML inputs always yield strings — coerce
+// converts before validating, so maxMarks arrives as a real number.
 const schema = z.object({
   allocation: z.string().min(1, "Choose a class and subject."),
   title: z.string().min(1, "Title is required."),
@@ -21,6 +25,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** Teacher-only page: the guard wraps the real content. */
 export default function NewAssignmentPage() {
   return (
     <RoleGuard allow={["Teacher"]}>
@@ -32,6 +37,8 @@ export default function NewAssignmentPage() {
 function Content() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  // "mine" returns only this teacher's allocations, so the dropdown can only ever
+  // offer class/subject pairs they are permitted to author for.
   const allocationsQuery = useQuery(
     () => api.get<PagedResult<TeacherAssignmentDto>>("/api/teacher-assignments/mine", { page: 1, pageSize: 100 }),
     []
@@ -44,6 +51,8 @@ function Content() {
     formState: { errors, isSubmitting }
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { maxMarks: 100 } });
 
+  // The form tracks one allocation id; the API wants classId and subjectId, so the
+  // chosen allocation is looked up and unpacked here.
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
     const allocation = allocations.find((a) => a.id === values.allocation);
@@ -55,11 +64,14 @@ function Content() {
       await api.post<AssignmentDto>("/api/assignments", {
         title: values.title,
         description: values.description,
+        // datetime-local gives a local-time string with no timezone. Converting to ISO
+        // normalises it to UTC, which is what the backend stores and compares against.
         deadline: new Date(values.deadline).toISOString(),
         maxMarks: values.maxMarks,
         classId: allocation.classId,
         subjectId: allocation.subjectId
       });
+      // Back to the list, where the new draft is waiting to be published.
       router.push("/teacher/assignments");
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Could not create the assignment.");
@@ -74,6 +86,8 @@ function Content() {
         <Skeleton className="h-96 max-w-2xl" />
       ) : allocationsQuery.error ? (
         <ErrorState message={allocationsQuery.error} onRetry={allocationsQuery.reload} />
+      // A teacher with no allocations cannot create anything, so say why rather than
+      // showing a form that would only fail on submit.
       ) : allocations.length === 0 ? (
         <ErrorState message="You have no class or subject allocations yet. Ask an admin to allocate you." />
       ) : (

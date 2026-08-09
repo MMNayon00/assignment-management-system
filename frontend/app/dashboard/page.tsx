@@ -9,6 +9,10 @@ import { useQuery } from "@/hooks/useQuery";
 import { api } from "@/lib/api";
 import type { PagedResult } from "@/types";
 
+/**
+ * One clickable metric tile. The whole card is a link, so the number and its label
+ * are a single target rather than a tiny hit area.
+ */
 function Stat({ label, value, href }: { label: string; value: number | string; href: string }) {
   // Hooks cannot be called conditionally, so always run the count-up and fall
   // back to rendering the raw value when the stat is not numeric.
@@ -32,10 +36,20 @@ function Stat({ label, value, href }: { label: string; value: number | string; h
   );
 }
 
+/**
+ * Asks any list endpoint for a single row purely to read totalCount off the paging
+ * envelope — a count without transferring the rows themselves.
+ */
 function countOf(path: string) {
   return api.get<PagedResult<unknown>>(path, { page: 1, pageSize: 1 }).then((r) => r.totalCount);
 }
 
+/**
+ * Each role gets its own dashboard component showing the numbers it can act on.
+ *
+ * Promise.all fires the counts concurrently, so four endpoints cost roughly one
+ * round trip rather than four in sequence.
+ */
 function AdminDashboard() {
   const { data, loading } = useQuery(
     () =>
@@ -48,6 +62,7 @@ function AdminDashboard() {
     []
   );
 
+  // Skeletons sized like the real tiles, so the layout does not jump when data lands.
   if (loading || !data) {
     return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28" />)}</div>;
   }
@@ -63,6 +78,8 @@ function AdminDashboard() {
   );
 }
 
+// A teacher sees only their own assignments — the same /api/assignments endpoint the
+// admin dashboard calls, narrowed server-side by their allocations.
 function TeacherDashboard() {
   const { data, loading } = useQuery(() => countOf("/api/assignments"), []);
   if (loading || data === null) return <Skeleton className="h-28 max-w-xs" />;
@@ -73,6 +90,7 @@ function TeacherDashboard() {
   );
 }
 
+// A student sees what is set for their class, and how much they have handed in.
 function StudentDashboard() {
   const { data, loading } = useQuery(
     () => Promise.all([countOf("/api/assignments/available"), countOf("/api/submissions/mine")]),
@@ -90,6 +108,10 @@ function StudentDashboard() {
   );
 }
 
+/**
+ * The page itself is just the guard; the content is split out below so the hooks
+ * inside it only run once the user is known to be allowed here.
+ */
 export default function DashboardPage() {
   return (
     <RoleGuard allow={["Admin", "Teacher", "Student"]}>
@@ -98,6 +120,7 @@ export default function DashboardPage() {
   );
 }
 
+// Picks the right dashboard for the signed-in role.
 function DashboardContent() {
   const { user } = useAuth();
   if (!user) return null;

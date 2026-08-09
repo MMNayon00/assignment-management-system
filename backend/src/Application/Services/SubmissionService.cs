@@ -9,6 +9,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services;
 
+/// <summary>
+/// Submitting, editing, listing and grading student work — the busiest set of rules
+/// in the system. The numbered "Rule N" comments below refer to the project's
+/// business-rule list in the docs folder.
+///
+/// It depends on ISettingsService because one of those rules (may a student edit an
+/// answer before the deadline?) is an admin-configurable toggle rather than a constant.
+/// </summary>
 public sealed class SubmissionService : ISubmissionService
 {
     private readonly IAppDbContext _db;
@@ -22,11 +30,16 @@ public sealed class SubmissionService : ISubmissionService
         _settings = settings;
     }
 
+    /// <summary>
+    /// A student hands in an answer. Order: verify the assignment is one they may
+    /// submit to, verify they have not already submitted, then create the row.
+    /// </summary>
     public async Task<SubmissionDto> SubmitAsync(CurrentUser current, Guid assignmentId, CreateSubmissionRequest request, CancellationToken ct = default)
     {
         var assignment = await _db.Assignments.FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
             ?? throw NotFoundException.For("Assignment", assignmentId);
 
+        // Must be published, and must belong to this student's own class.
         if (assignment.Status != AssignmentStatus.Published || assignment.ClassId != current.ClassId)
             throw new ForbiddenException("You cannot submit to this assignment.");
 
@@ -55,6 +68,15 @@ public sealed class SubmissionService : ISubmissionService
         return await LoadDtoAsync(submission.Id, ct);
     }
 
+    /// <summary>
+    /// A student edits an answer they already handed in.
+    ///
+    /// Two separate doors lead here:
+    ///   a) the teacher returned it for resubmission — always allowed, deadline or not,
+    ///      and handing it back in flips the status to Submitted again;
+    ///   b) an ordinary edit — allowed only if the admin toggle is on AND the deadline
+    ///      has not passed.
+    /// </summary>
     public async Task<SubmissionDto> UpdateAsync(CurrentUser current, Guid submissionId, UpdateSubmissionRequest request, CancellationToken ct = default)
     {
         var submission = await _db.Submissions
@@ -62,6 +84,7 @@ public sealed class SubmissionService : ISubmissionService
             .FirstOrDefaultAsync(s => s.Id == submissionId, ct)
             ?? throw NotFoundException.For("Submission", submissionId);
 
+        // Ownership check: a student can only ever touch their own row.
         if (submission.StudentId != current.Id)
             throw new ForbiddenException("You can only edit your own submission.");
 
@@ -83,12 +106,17 @@ public sealed class SubmissionService : ISubmissionService
 
         submission.AnswerText = request.AnswerText.Trim();
         submission.FileUrl = string.IsNullOrWhiteSpace(request.FileUrl) ? null : request.FileUrl.Trim();
+        // Re-evaluated on edit: an answer rewritten after the deadline counts as late.
         submission.IsLate = _clock.UtcNow > submission.Assignment.Deadline;
         submission.UpdatedAt = _clock.UtcNow;
         await _db.SaveChangesAsync(ct);
         return await LoadDtoAsync(submission.Id, ct);
     }
 
+    /// <summary>
+    /// The grading list — every student's submission for one assignment, ordered by
+    /// student name so a teacher can work down the class register.
+    /// </summary>
     public async Task<PagedResult<SubmissionDto>> ListForAssignmentAsync(CurrentUser current, Guid assignmentId, PageQuery query, CancellationToken ct = default)
     {
         var assignment = await _db.Assignments.FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
@@ -112,6 +140,11 @@ public sealed class SubmissionService : ISubmissionService
         return Paged(rows, query, total);
     }
 
+    /// <summary>
+    /// The student's own results page. No permission check is needed: the query is
+    /// filtered by current.Id, which came from the verified token, so it is
+    /// structurally impossible to see another student's work here.
+    /// </summary>
     public async Task<PagedResult<SubmissionDto>> ListMineAsync(CurrentUser current, PageQuery query, CancellationToken ct = default)
     {
         var q = _db.Submissions
@@ -128,6 +161,10 @@ public sealed class SubmissionService : ISubmissionService
         return Paged(rows, query, total);
     }
 
+    /// <summary>
+    /// Records marks and feedback and moves the submission to Graded. Includes the
+    /// assignment because both the permission check and the marks bound come from it.
+    /// </summary>
     public async Task<SubmissionDto> GradeAsync(CurrentUser current, Guid submissionId, GradeSubmissionRequest request, CancellationToken ct = default)
     {
         var submission = await _db.Submissions
@@ -149,6 +186,10 @@ public sealed class SubmissionService : ISubmissionService
         return await LoadDtoAsync(submission.Id, ct);
     }
 
+    /// <summary>
+    /// Directly sets the workflow status — in practice, sending a submission back for
+    /// resubmission.
+    /// </summary>
     public async Task<SubmissionDto> UpdateStatusAsync(CurrentUser current, Guid submissionId, UpdateSubmissionStatusRequest request, CancellationToken ct = default)
     {
         var submission = await _db.Submissions
@@ -158,6 +199,7 @@ public sealed class SubmissionService : ISubmissionService
 
         await EnsureTeacherOwnsAsync(current.Id, submission.Assignment, ct);
 
+        // Status arrives as a string over JSON; reject anything outside the enum.
         if (!Enum.TryParse<SubmissionStatus>(request.Status, true, out var status))
             throw new BusinessRuleException($"'{request.Status}' is not a valid submission status.");
 
@@ -170,16 +212,26 @@ public sealed class SubmissionService : ISubmissionService
         return await LoadDtoAsync(submission.Id, ct);
     }
 
+    /// <summary>
+    /// Does this teacher hold an allocation for the given class and subject? Same check
+    /// AssignmentService uses — an existence query, no rows loaded.
+    /// </summary>
     private Task<bool> TeacherTeachesAsync(Guid teacherId, Guid classId, Guid subjectId, CancellationToken ct) =>
         _db.TeacherAssignments.AnyAsync(
             t => t.TeacherId == teacherId && t.ClassId == classId && t.SubjectId == subjectId, ct);
 
+    /// <summary>Guard form of the check above: throw 403 unless the teacher is allocated.</summary>
     private async Task EnsureTeacherOwnsAsync(Guid teacherId, Assignment assignment, CancellationToken ct)
     {
         if (!await TeacherTeachesAsync(teacherId, assignment.ClassId, assignment.SubjectId, ct))
             throw new ForbiddenException("You are not allocated to teach this subject for this class.");
     }
 
+    /// <summary>
+    /// Re-reads a submission with its navigations after a write, so the response
+    /// carries the assignment title and student name. FirstAsync (not
+    /// FirstOrDefaultAsync) because the row was just saved and must exist.
+    /// </summary>
     private async Task<SubmissionDto> LoadDtoAsync(Guid id, CancellationToken ct)
     {
         var s = await _db.Submissions
@@ -188,6 +240,7 @@ public sealed class SubmissionService : ISubmissionService
         return Map(s);
     }
 
+    /// <summary>Small helper so both list methods build their page envelope identically.</summary>
     private static PagedResult<SubmissionDto> Paged(List<Submission> rows, PageQuery query, int total) => new()
     {
         Items = rows.Select(Map).ToList(),
@@ -196,6 +249,10 @@ public sealed class SubmissionService : ISubmissionService
         TotalCount = total
     };
 
+    /// <summary>
+    /// Entity -> DTO. MaxMarks is copied across from the assignment so the UI can render
+    /// "7 / 10" without a second request.
+    /// </summary>
     private static SubmissionDto Map(Submission s) => new(
         s.Id, s.AssignmentId, s.Assignment.Title, s.StudentId, s.Student.FullName,
         s.AnswerText, s.FileUrl, s.SubmittedAt, s.IsLate, s.Status.ToString(),

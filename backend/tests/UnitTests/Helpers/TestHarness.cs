@@ -15,12 +15,21 @@ namespace UnitTests.Helpers;
 /// </summary>
 public sealed class TestHarness : IDisposable
 {
+    // Holding the connection open is what keeps the in-memory database alive; SQLite
+    // discards it the moment the last connection closes.
     private readonly SqliteConnection _connection;
 
     public AppDbContext Db { get; }
     public FakeClock Clock { get; }
     public IPasswordHasher Hasher { get; } = new BcryptPasswordHasher();
 
+    /// <summary>
+    /// Builds a fresh database per test, so tests are fully isolated and can run in
+    /// parallel. Uses SQLite rather than EF's InMemory provider because SQLite is a real
+    /// database engine — unique indexes and foreign keys are actually enforced, so the
+    /// tests exercise the same constraints production does.
+    /// </summary>
+    /// <param name="now">Starting instant; defaults to a fixed date for repeatability.</param>
     public TestHarness(DateTime? now = null)
     {
         Clock = new FakeClock(now ?? new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc));
@@ -33,9 +42,13 @@ public sealed class TestHarness : IDisposable
             .Options;
 
         Db = new AppDbContext(options);
+        // Builds the tables straight from the EF model (no migrations needed for a throwaway db).
         Db.Database.EnsureCreated();
     }
 
+    // --- Arrange helpers ------------------------------------------------------
+    // Small builders so each test reads as a few lines of setup rather than a wall of
+    // object initialisers. Each saves immediately and returns the entity for its id.
     public Class AddClass(string name, string code)
     {
         var entity = new Class { Id = Guid.NewGuid(), Name = name, Code = code, CreatedAt = Clock.UtcNow, UpdatedAt = Clock.UtcNow };
@@ -101,6 +114,7 @@ public sealed class TestHarness : IDisposable
         return entity;
     }
 
+    /// <summary>Sets the edit-before-deadline toggle for tests that depend on it.</summary>
     public void SetEditSetting(bool allowed)
     {
         var setting = Db.AppSettings.FirstOrDefault(s => s.Key == AppSettingKeys.AllowSubmissionEditBeforeDeadline);
@@ -114,6 +128,10 @@ public sealed class TestHarness : IDisposable
         Db.SaveChanges();
     }
 
+    /// <summary>
+    /// Called automatically at the end of each test by the "using var h = ..." pattern.
+    /// Closing the connection destroys the in-memory database.
+    /// </summary>
     public void Dispose()
     {
         Db.Dispose();

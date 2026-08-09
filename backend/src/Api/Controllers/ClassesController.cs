@@ -6,6 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>
+/// Admin CRUD for classes at /api/classes. Standard REST shape:
+///   GET /        list        GET /{id}   read
+///   POST /       create      PUT /{id}   update      DELETE /{id}  delete
+/// </summary>
 [Authorize(Roles = "Admin")]
 public sealed class ClassesController : ApiControllerBase
 {
@@ -35,6 +40,10 @@ public sealed class ClassesController : ApiControllerBase
     public async Task<ActionResult<ClassDto>> Update(Guid id, UpdateClassRequest request, CancellationToken ct)
         => Ok(await _classes.UpdateAsync(id, request, ct));
 
+    /// <summary>
+    /// DELETE /api/classes/{id} — 204 No Content on success. The service refuses (409)
+    /// if the class still has subjects or students.
+    /// </summary>
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {

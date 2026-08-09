@@ -1,11 +1,22 @@
+/* The single global stylesheet, imported once by app/layout.tsx.
+   Everything else in the app is styled with Tailwind utility classes. */
+
+/* Tailwind's three layers, injected in cascade order:
+   base       - sensible cross-browser resets
+   components - any @apply-based classes
+   utilities  - the generated utility classes (p-4, text-sm, ...) */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  /* Tells the browser to render built-in UI (scrollbars, form controls) in light
+     mode, so they match the palette rather than following the OS dark setting. */
   color-scheme: light;
 }
 
 body {
+  /* The app's default background and text colour, applied once here so no page has
+     to set it. @apply lets Tailwind utilities be used inside plain CSS. */
   @apply bg-slate-50 text-slate-900 antialiased;
 }

@@ -1,3 +1,5 @@
+// DTOs for assignments. Note the two different read shapes: staff get the full
+// AssignmentDto, students get the trimmed StudentAssignmentDto below.
 namespace Application.Dtos.Assignments;
 
 public sealed record AssignmentDto(

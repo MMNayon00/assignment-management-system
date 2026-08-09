@@ -4,12 +4,20 @@ using FluentValidation;
 
 namespace Application.Validators;
 
+/// <summary>
+/// Validators for assignment and submission payloads.
+///
+/// Note what is *not* here: "is the teacher allowed to do this", "is the deadline
+/// past", "do the marks fit MaxMarks". Those need the database or the caller's
+/// identity, so they live in the services. Validators stay pure shape checks.
+/// </summary>
 public sealed class CreateAssignmentRequestValidator : AbstractValidator<CreateAssignmentRequest>
 {
     public CreateAssignmentRequestValidator()
     {
         RuleFor(x => x.Title).NotEmpty().MaximumLength(160);
         RuleFor(x => x.Description).NotEmpty();
+        // A sane upper bound so a typo cannot create a 1,000,000-mark assignment.
         RuleFor(x => x.MaxMarks).GreaterThan(0).LessThanOrEqualTo(1000);
         RuleFor(x => x.ClassId).NotEmpty();
         RuleFor(x => x.SubjectId).NotEmpty();

@@ -1,9 +1,17 @@
+// A hand-maintained mirror of the backend's DTOs. TypeScript types vanish at build
+// time — they do not validate anything at runtime — but they mean a rename in a
+// response shape shows up as a compile error rather than an undefined at runtime.
+//
+// Keep this file in step with backend/src/Application/Dtos/**.
 export type Role = "Admin" | "Teacher" | "Student";
 
+// Union-of-strings rather than a TS enum, because that is literally what the API
+// sends: the C# enums are serialised via .ToString().
 export type AssignmentStatus = "Draft" | "Published";
 
 export type SubmissionStatus = "Submitted" | "Graded" | "ReturnedForResubmission";
 
+// --- Auth ---------------------------------------------------------------
 export interface UserProfile {
   id: string;
   fullName: string;
@@ -19,6 +27,8 @@ export interface LoginResponse {
   user: UserProfile;
 }
 
+// The envelope every list endpoint returns. Generic so PagedResult<UserDto> and
+// PagedResult<AssignmentDto> share one definition.
 export interface PagedResult<T> {
   items: T[];
   page: number;
@@ -27,6 +37,7 @@ export interface PagedResult<T> {
   totalPages: number;
 }
 
+// --- Admin catalogue -----------------------------------------------------
 export interface UserDto {
   id: string;
   fullName: string;
@@ -64,6 +75,9 @@ export interface TeacherAssignmentDto {
   className: string;
 }
 
+// --- Assignments ---------------------------------------------------------
+// Two shapes for the same entity, matching the backend split: the full staff view,
+// and the trimmed student view that folds in that student's own progress.
 export interface AssignmentDto {
   id: string;
   title: string;
@@ -95,6 +109,7 @@ export interface StudentAssignmentDto {
   marks: number | null;
 }
 
+// --- Submissions ---------------------------------------------------------
 export interface SubmissionDto {
   id: string;
   assignmentId: string;
@@ -111,6 +126,7 @@ export interface SubmissionDto {
   feedback: string | null;
 }
 
+// --- Settings ------------------------------------------------------------
 export interface AppSettingsDto {
   allowSubmissionEditBeforeDeadline: boolean;
 }

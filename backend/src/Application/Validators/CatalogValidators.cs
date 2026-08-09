@@ -5,6 +5,14 @@ using FluentValidation;
 
 namespace Application.Validators;
 
+/// <summary>
+/// Validators for the admin catalogue payloads (classes, subjects, teacher
+/// allocations). They only check presence and length; uniqueness and cross-entity
+/// consistency are enforced in the corresponding services.
+///
+/// The MaximumLength values mirror the column widths set in the EF configurations,
+/// so a too-long value is rejected with a clear 422 rather than a database error.
+/// </summary>
 public sealed class CreateClassRequestValidator : AbstractValidator<CreateClassRequest>
 {
     public CreateClassRequestValidator()
@@ -23,6 +31,7 @@ public sealed class UpdateClassRequestValidator : AbstractValidator<UpdateClassR
     }
 }
 
+// ClassId is required here because a subject cannot exist outside a class.
 public sealed class CreateSubjectRequestValidator : AbstractValidator<CreateSubjectRequest>
 {
     public CreateSubjectRequestValidator()
@@ -43,6 +52,8 @@ public sealed class UpdateSubjectRequestValidator : AbstractValidator<UpdateSubj
     }
 }
 
+// All three ids must be present; whether they refer to real, compatible rows is
+// checked by TeacherAssignmentService.
 public sealed class CreateTeacherAssignmentRequestValidator : AbstractValidator<CreateTeacherAssignmentRequest>
 {
     public CreateTeacherAssignmentRequestValidator()

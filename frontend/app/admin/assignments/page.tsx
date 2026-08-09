@@ -11,8 +11,14 @@ import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { AssignmentDto, ClassDto, PagedResult } from "@/types";
 
+// The admin's read-only oversight view of every assignment in the system.
+//
+// No create, edit or delete here by design: authoring belongs to the teacher who
+// holds the allocation. The backend enforces that too — an admin calling POST
+// /api/assignments would be refused.
 const PAGE_SIZE = 10;
 
+/** Admin-only page: the guard wraps the real content. */
 export default function AdminAssignmentsPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -27,6 +33,9 @@ function Content() {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
 
+  // All three filters plus the page are dependencies, so changing any of them
+  // refetches. Note every filter resets the page to 1 — otherwise a narrower filter
+  // could leave the table stranded on a page that no longer exists.
   const query = useQuery(
     () => api.get<PagedResult<AssignmentDto>>("/api/assignments", { page, pageSize: PAGE_SIZE, classId, status, search }),
     [page, classId, status, search]
@@ -34,6 +43,7 @@ function Content() {
   const classesQuery = useQuery(() => api.get<PagedResult<ClassDto>>("/api/classes", { page: 1, pageSize: 100 }), []);
   const classes = classesQuery.data?.items ?? [];
 
+  // Read-only columns: no action column, unlike the other admin tables.
   const columns: Column<AssignmentDto>[] = [
     { header: "Title", cell: (a) => <span className="font-medium text-slate-800">{a.title}</span> },
     { header: "Class", cell: (a) => a.className },

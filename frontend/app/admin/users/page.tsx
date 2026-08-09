@@ -13,8 +13,16 @@ import { useQuery } from "@/hooks/useQuery";
 import { api, ApiError } from "@/lib/api";
 import type { ClassDto, PagedResult, Role, UserDto } from "@/types";
 
+// This page is the template every admin CRUD screen follows:
+//   filters + paged table  ->  a modal form reused for both create and edit
+//   -> save through the api helper  ->  reload the list.
+// The other admin pages are the same shape with different fields.
 const PAGE_SIZE = 10;
 
+// Validation for the user form. The .refine at the end is a cross-field rule Zod
+// cannot express per-field: a class is required, but only for students. It mirrors
+// the same rule in UserService — the client copy is for fast feedback, the server
+// copy is the one that actually protects the data.
 const schema = z
   .object({
     fullName: z.string().min(1, "Full name is required."),
@@ -30,6 +38,10 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
+/**
+ * Admin user management. The exported page is only the guard; all the logic lives in
+ * UsersContent, which is not mounted until the role check passes.
+ */
 export default function UsersPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -39,17 +51,24 @@ export default function UsersPage() {
 }
 
 function UsersContent() {
+  // Table state. Server-side paging, so `page` is a request parameter, not a slice
+  // of an array held locally.
   const [page, setPage] = useState(1);
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [search, setSearch] = useState("");
+  // The modal serves double duty: `editing` null means create, a user means edit.
   const [editing, setEditing] = useState<UserDto | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Refetches whenever the page, role filter or search term changes — the dependency
+  // array is what ties the controls to the data.
   const usersQuery = useQuery(
     () => api.get<PagedResult<UserDto>>("/api/users", { page, pageSize: PAGE_SIZE, role: roleFilter, search }),
     [page, roleFilter, search]
   );
+  // Classes for the dropdown. Empty deps: fetched once, since the list rarely changes
+  // while the page is open.
   const classesQuery = useQuery(() => api.get<PagedResult<ClassDto>>("/api/classes", { page: 1, pageSize: 100 }), []);
   const classes = classesQuery.data?.items ?? [];
 
@@ -60,8 +79,11 @@ function UsersContent() {
     watch,
     formState: { errors, isSubmitting }
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  // watch() re-renders on change, which is how the class dropdown appears and
+  // disappears as the role is switched.
   const selectedRole = watch("role");
 
+  // reset() both clears the previous contents and sets the defaults for a new user.
   const openCreate = () => {
     setEditing(null);
     setFormError(null);
@@ -69,6 +91,7 @@ function UsersContent() {
     setModalOpen(true);
   };
 
+  // Same modal, pre-filled from the row. Password is left blank — editing cannot change it.
   const openEdit = (user: UserDto) => {
     setEditing(user);
     setFormError(null);
@@ -76,8 +99,11 @@ function UsersContent() {
     setModalOpen(true);
   };
 
+  // One handler for both modes: PUT when editing, POST when creating. On success,
+  // close the modal and reload so the table reflects the change.
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+    // Only students carry a class; anything else is normalised to null before sending.
     const classId = values.role === "Student" ? values.classId || null : null;
     try {
       if (editing) {
@@ -102,11 +128,15 @@ function UsersContent() {
     }
   });
 
+  // Activate/deactivate. The endpoint name encodes the intent, so the request itself
+  // says what it means.
   const toggleActive = async (user: UserDto) => {
     await api.post(`/api/users/${user.id}/${user.isActive ? "deactivate" : "activate"}`);
     usersQuery.reload();
   };
 
+  // Column definitions for DataTable. Each cell is a render function, which is what
+  // lets the status column show a badge and the last column show buttons.
   const columns = useMemo<Column<UserDto>[]>(
     () => [
       { header: "Name", cell: (u) => <span className="font-medium text-slate-800">{u.fullName}</span> },
@@ -169,6 +199,9 @@ function UsersContent() {
         </select>
       </div>
 
+      // The four states every list screen handles, in order: loading, failed, has rows,
+      // and legitimately empty. Treating "empty" and "broken" differently matters — one
+      // invites the user to create something, the other offers a retry.
       {usersQuery.loading ? (
         <TableSkeleton />
       ) : usersQuery.error ? (
@@ -187,6 +220,7 @@ function UsersContent() {
         <EmptyState title="No users found" description="Try adjusting the filters, or create a new user." />
       )}
 
+      // The create/edit dialog. Its title and button label follow the `editing` state.
       <Modal
         open={modalOpen}
         title={editing ? "Edit user" : "New user"}
@@ -210,6 +244,7 @@ function UsersContent() {
           <FormField label="Email" error={errors.email?.message} hint={editing ? "Email cannot be changed." : undefined}>
             <input className={inputClass} type="email" disabled={!!editing} {...register("email")} />
           </FormField>
+          // Password is only collected at creation; there is no change-password flow here.
           {!editing && (
             <FormField label="Temporary password" error={errors.password?.message} hint="At least 8 characters.">
               <input className={inputClass} type="text" {...register("password")} />
@@ -222,6 +257,7 @@ function UsersContent() {
               <option value="Admin">Admin</option>
             </select>
           </FormField>
+          // Conditional field, matching the schema rule above.
           {selectedRole === "Student" && (
             <FormField label="Class" error={errors.classId?.message}>
               <select className={selectClass} {...register("classId")}>

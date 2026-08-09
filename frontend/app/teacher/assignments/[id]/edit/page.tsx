@@ -13,6 +13,9 @@ import { api, ApiError } from "@/lib/api";
 import { toDateTimeLocal } from "@/lib/format";
 import type { AssignmentDto } from "@/types";
 
+// Editing an existing assignment. Same fields as the create form minus the
+// allocation: class and subject are fixed once an assignment exists, because moving
+// it would orphan any submissions already made against it.
 const schema = z.object({
   title: z.string().min(1, "Title is required."),
   description: z.string().min(1, "Description is required."),
@@ -21,6 +24,7 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** Teacher-only page: the guard wraps the real content. */
 export default function EditAssignmentPage() {
   return (
     <RoleGuard allow={["Teacher"]}>
@@ -30,6 +34,7 @@ export default function EditAssignmentPage() {
 }
 
 function Content() {
+  // The [id] segment of the URL — this file lives at /teacher/assignments/[id]/edit.
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -43,11 +48,16 @@ function Content() {
     formState: { errors, isSubmitting }
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
+  // Pre-fills the form once the assignment loads. reset() is the right tool here
+  // rather than defaultValues, which React only reads on the first render — before
+  // the fetch has returned.
   useEffect(() => {
     if (query.data) {
       reset({
         title: query.data.title,
         description: query.data.description,
+        // The API sends UTC ISO; a datetime-local input needs local "YYYY-MM-DDTHH:mm".
+        // The onSubmit below converts it back.
         deadline: toDateTimeLocal(query.data.deadline),
         maxMarks: query.data.maxMarks
       });

@@ -7,6 +7,10 @@ import { useQuery } from "@/hooks/useQuery";
 import { api, ApiError } from "@/lib/api";
 import type { AppSettingsDto } from "@/types";
 
+/**
+ * The admin settings screen. One toggle today, but the shape (load, edit locally,
+ * save explicitly) is what any further settings would follow.
+ */
 export default function SettingsPage() {
   return (
     <RoleGuard allow={["Admin"]}>
@@ -17,15 +21,20 @@ export default function SettingsPage() {
 
 function Content() {
   const query = useQuery(() => api.get<AppSettingsDto>("/api/settings"), []);
+  // Local copy of the setting. The checkbox edits this, and nothing is sent until
+  // Save is pressed — so a mis-click is not immediately live for every student.
   const [allowEdit, setAllowEdit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Seeds the local copy once the fetch returns. Needed because useState only reads
+  // its initial value on the first render, long before the data arrives.
   useEffect(() => {
     if (query.data) setAllowEdit(query.data.allowSubmissionEditBeforeDeadline);
   }, [query.data]);
 
+  // Writes the toggle and reports success or failure inline next to the button.
   const save = async () => {
     setSaving(true);
     setMessage(null);

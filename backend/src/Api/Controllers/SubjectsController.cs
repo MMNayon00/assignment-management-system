@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
+/// <summary>
+/// Admin CRUD for subjects at /api/subjects. Same REST shape as ClassesController,
+/// plus an optional ?classId= filter on the list.
+/// </summary>
 [Authorize(Roles = "Admin")]
 public sealed class SubjectsController : ApiControllerBase
 {
@@ -16,6 +20,7 @@ public sealed class SubjectsController : ApiControllerBase
         _subjects = subjects;
     }
 
+    /// <summary>GET /api/subjects?classId= — paged list, optionally limited to one class.</summary>
     [HttpGet]
     public async Task<ActionResult<PagedResult<SubjectDto>>> List([FromQuery] PageQuery query, [FromQuery] Guid? classId, CancellationToken ct)
         => Ok(await _subjects.ListAsync(query, classId, ct));
